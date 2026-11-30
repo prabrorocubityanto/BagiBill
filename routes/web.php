@@ -9,3 +9,7 @@ Route::get('/', function () {
 Route::get('/create-bill', function () {
     return view('create-bill');
 });
+
+Route::get('/result-bill', function () {
+    return view('result-bill');
+});

@@ -626,99 +626,76 @@
         document.getElementById('previewGrandTotal').textContent = formatRupiah(grandTotal);
     }
 
-    function calculateBill() {
-        const creator = document.getElementById('creator').value.trim();
-        const billName = document.getElementById('billName').value.trim();
-        const members = getMemberData();
+    
+function calculateBill() {
+    const creator = document.getElementById('creator').value.trim();
+    const billName = document.getElementById('billName').value.trim();
+    const members = getMemberData();
 
-        if (!creator || !billName) {
-            alert('Nama pembuat dan nama tagihan harus diisi.');
-            return;
-        }
-
-        if (members.length === 0) {
-            alert('Tambahkan minimal satu anggota dengan nama dan pesanan yang lengkap.');
-            return;
-        }
-
-        const allMemberCards = document.querySelectorAll('.member-card');
-        const invalidMember = Array.from(allMemberCards).some(member => {
-            const name = member.querySelector('.member-name').value.trim();
-            const hasValidOrder = Array.from(member.querySelectorAll('.order-row')).some(row => {
-                return row.querySelector('.order-name').value.trim() &&
-                    Number(row.querySelector('.order-price').value) > 0;
-            });
-
-            return !name || !hasValidOrder;
-        });
-
-        if (invalidMember) {
-            alert('Pastikan setiap anggota memiliki nama dan minimal satu pesanan dengan harga.');
-            return;
-        }
-
-        const subtotalAll = members.reduce((sum, member) => sum + member.subtotal, 0);
-        const totalTax = getTaxAmount(subtotalAll);
-
-        if (totalTax < 0 || !Number.isFinite(totalTax)) {
-            alert('Masukkan PPN yang valid.');
-            return;
-        }
-
-        const resultContainer = document.getElementById('resultMembers');
-        resultContainer.innerHTML = '';
-
-        members.forEach(member => {
-            const allocatedTax = subtotalAll > 0
-                ? totalTax * member.subtotal / subtotalAll
-                : 0;
-
-            const memberTotal = member.subtotal + allocatedTax;
-
-            const orderHTML = member.orders.map(order => `
-                <div class="result-line">
-                    <span>${escapeHTML(order.name)}</span>
-                    <span>${formatRupiah(order.price)}</span>
-                </div>
-            `).join('');
-
-            const result = document.createElement('div');
-            result.className = 'result-member';
-
-            result.innerHTML = `
-                <h3>${escapeHTML(member.name)}</h3>
-                ${orderHTML}
-                <div class="result-line">
-                    <span>Subtotal</span>
-                    <span>${formatRupiah(member.subtotal)}</span>
-                </div>
-                <div class="result-line">
-                    <span>Alokasi PPN</span>
-                    <span>${formatRupiah(allocatedTax)}</span>
-                </div>
-                <div class="result-final">
-                    <span>Total yang harus dibayar</span>
-                    <span>${formatRupiah(memberTotal)}</span>
-                </div>
-            `;
-
-            resultContainer.appendChild(result);
-        });
-
-        document.getElementById('resultBillName').textContent =
-            billName + ' — Dibuat oleh ' + creator;
-
-        document.getElementById('resultGrandTotal').textContent =
-            formatRupiah(subtotalAll + totalTax);
-
-        const resultSection = document.getElementById('resultSection');
-        resultSection.classList.remove('hidden');
-
-        resultSection.scrollIntoView({
-            behavior: 'smooth',
-            block: 'start'
-        });
+    if (!creator || !billName) {
+        alert('Nama pembuat dan nama tagihan harus diisi.');
+        return;
     }
+
+    if (members.length === 0) {
+        alert('Tambahkan minimal satu anggota dengan pesanan.');
+        return;
+    }
+
+    const allMemberCards = document.querySelectorAll('.member-card');
+
+    const invalidMember = Array.from(allMemberCards).some(member => {
+        const name = member.querySelector('.member-name').value.trim();
+
+        const hasValidOrder = Array.from(
+            member.querySelectorAll('.order-row')
+        ).some(row => {
+            return row.querySelector('.order-name').value.trim() &&
+                Number(row.querySelector('.order-price').value) > 0;
+        });
+
+        return !name || !hasValidOrder;
+    });
+
+    if (invalidMember) {
+        alert('Pastikan setiap anggota memiliki nama dan minimal satu pesanan dengan harga.');
+        return;
+    }
+
+    const taxValue = Number(document.getElementById('taxInput').value) || 0;
+
+    if (!Number.isFinite(taxValue) || taxValue < 0) {
+        alert('Masukkan nilai PPN yang valid.');
+        return;
+    }
+
+    const billData = {
+        creator: creator,
+        billName: billName,
+        members: members,
+        taxMode: taxMode,
+        taxValue: taxValue
+    };
+
+    // Mengubah data tagihan menjadi Base64URL
+    const json = JSON.stringify(billData);
+    const bytes = new TextEncoder().encode(json);
+
+    let binary = '';
+
+    bytes.forEach(byte => {
+        binary += String.fromCharCode(byte);
+    });
+
+    const encoded = btoa(binary)
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+
+    // Menuju halaman hasil tagihan
+    window.location.href = '/result-bill?data=' + encoded;
+}
+
 
     function escapeHTML(value) {
         return String(value).replace(/[&<>"']/g, character => ({
